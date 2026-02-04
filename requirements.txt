@@ -1,4 +1,4 @@
-import streamlit
-import pandas
-import numpy
-import plotly.express
+streamlit
+pandas
+numpy
+plotly.express
