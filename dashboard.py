@@ -51,4 +51,62 @@ if tipe_chart != "Pie Chart":
     st.sidebar.markdown("---")
     
     # Warna Kategori
-    pakai_warna =
+    pakai_warna = st.sidebar.checkbox("Warna by Kategori?", value=False)
+    color_col = 'Kategori' if pakai_warna else None
+else:
+    # Setting Pie Chart
+    values_col = st.sidebar.selectbox("Pilih Nilai", ['Penjualan', 'Profit', 'Pengunjung'])
+    names_col = st.sidebar.selectbox("Pilih Label", ['Bulan', 'Kategori'])
+    use_ma = False # MA tidak berlaku untuk Pie Chart
+
+# 4. Bagian Utama
+st.title("📊 Dashboard + Fitur Moving Average")
+
+# Hitung Moving Average jika diaktifkan
+# Kita hitung MA berdasarkan data yang ada di df (kolom Y yang dipilih)
+if use_ma and tipe_chart != "Pie Chart":
+    col_ma_name = f"MA ({window_ma} bln)"
+    # shift(0) agar tidak error, rolling mean standar
+    df[col_ma_name] = df[y_axis].rolling(window=window_ma).mean()
+
+# Layout
+col1, col2 = st.columns([3, 1])
+
+with col1:
+    st.subheader(f"Grafik: {tipe_chart}")
+    
+    # --- MEMBUAT BASE FIGURE ---
+    if tipe_chart == "Bar Chart":
+        fig = px.bar(df, x=x_axis, y=y_axis, color=color_col, title=f"{y_axis} per {x_axis}", template="plotly_white")
+    elif tipe_chart == "Line Chart":
+        fig = px.line(df, x=x_axis, y=y_axis, color=color_col, markers=True, title=f"Tren {y_axis}", template="plotly_white")
+    elif tipe_chart == "Area Chart":
+        fig = px.area(df, x=x_axis, y=y_axis, color=color_col, title=f"Area {y_axis}", template="plotly_white")
+    elif tipe_chart == "Scatter Plot":
+        fig = px.scatter(df, x=x_axis, y=y_axis, color=color_col, size='Profit', title=f"Sebaran {x_axis} vs {y_axis}", template="plotly_white")
+    elif tipe_chart == "Pie Chart":
+        fig = px.pie(df, values=values_col, names=names_col, title=f"Proporsi {values_col}")
+
+    # --- MENAMBAHKAN GARIS MA (OVERLAY) ---
+    # Kita hanya tambahkan MA jika user minta DAN chart-nya bukan Pie/Scatter (Scatter agak aneh dikasih garis urut waktu kecuali time series)
+    if use_ma and tipe_chart in ["Bar Chart", "Line Chart", "Area Chart"]:
+        fig.add_scatter(
+            x=df[x_axis], 
+            y=df[col_ma_name], 
+            mode='lines+markers',
+            name=f'Moving Avg ({window_ma})',
+            line=dict(color='red', width=3, dash='dot') # Garis merah putus-putus
+        )
+
+    # Tampilkan Chart dengan Config agar Toolbar selalu muncul
+    config = {'displayModeBar': True}
+    st.plotly_chart(fig, use_container_width=True, config=config)
+
+with col2:
+    st.subheader("Data & Kalkulasi")
+    
+    # Tampilkan Dataframe (termasuk kolom MA baru jika ada)
+    st.dataframe(df, use_container_width=True)
+    
+    if use_ma:
+        st.info(f"💡 Kolom baru **MA ({window_ma} bln)** telah ditambahkan ke tabel (baris awal akan NaN karena belum cukup data).")
